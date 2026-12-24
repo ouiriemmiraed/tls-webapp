@@ -183,7 +183,7 @@
                 return;
             }
 
-            // ⚡ Envoyer les données au bot (sans visa_type)
+            // ⚡ Envoyer les données au bot
             const data = {
                 action: 'add_account',
                 email: email,
@@ -195,17 +195,10 @@
                 submitBtn.disabled = true;
                 submitBtn.textContent = '⏳ Envoi...';
 
-                // ⚡ Envoyer les données au bot
+                // ⚡ IMPORTANT : sendData() PUIS close() IMMÉDIATEMENT
+                //    (pas de setTimeout — sinon les données sont perdues)
                 tg.sendData(JSON.stringify(data));
-
-                // ⚡ Fermer la Web App (sendData ne le fait PAS automatiquement)
-                setTimeout(() => {
-                    try {
-                        tg.close();
-                    } catch (e) {
-                        console.log('tg.close failed:', e);
-                    }
-                }, 100);
+                tg.close();
 
             } catch (err) {
                 showError('Erreur : ' + err.message);
