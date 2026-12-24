@@ -15,21 +15,9 @@
             margin: 0;
             min-height: 100vh;
         }
-        h1 {
-            font-size: 20px;
-            text-align: center;
-            margin-bottom: 25px;
-            color: var(--tg-theme-text-color, #000);
-        }
-        .form-group {
-            margin-bottom: 18px;
-        }
-        label {
-            display: block;
-            margin-bottom: 6px;
-            font-weight: 600;
-            font-size: 14px;
-        }
+        h1 { font-size: 20px; text-align: center; margin-bottom: 25px; }
+        .form-group { margin-bottom: 18px; }
+        label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 14px; }
         input, select {
             width: 100%;
             padding: 12px 14px;
@@ -39,61 +27,42 @@
             background: var(--tg-theme-secondary-bg-color, #f5f5f5);
             color: var(--tg-theme-text-color, #000);
             outline: none;
-            transition: border-color 0.2s;
         }
-        input:focus, select:focus {
-            border-color: var(--tg-theme-button-color, #2481cc);
-        }
+        input:focus, select:focus { border-color: var(--tg-theme-button-color, #2481cc); }
         select {
-            cursor: pointer;
-            appearance: none;
+            cursor: pointer; appearance: none; padding-right: 36px;
             background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path fill='%23666' d='M6 8L2 4h8z'/></svg>");
-            background-repeat: no-repeat;
-            background-position: right 14px center;
-            padding-right: 36px;
+            background-repeat: no-repeat; background-position: right 14px center;
         }
         button {
-            width: 100%;
-            padding: 14px;
-            margin-top: 10px;
+            width: 100%; padding: 14px; margin-top: 10px;
             background: var(--tg-theme-button-color, #2481cc);
             color: var(--tg-theme-button-text-color, #fff);
-            border: none;
-            border-radius: 10px;
-            font-size: 16px;
-            font-weight: 700;
+            border: none; border-radius: 10px; font-size: 16px; font-weight: 700;
             cursor: pointer;
-            transition: opacity 0.2s;
         }
-        button:active { opacity: 0.7; }
-        button:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
         .error {
-            color: #d32f2f;
-            margin-top: 12px;
-            padding: 10px;
-            background: rgba(211, 47, 47, 0.1);
-            border-radius: 8px;
-            font-size: 14px;
-            display: none;
+            color: #d32f2f; margin-top: 12px; padding: 10px;
+            background: rgba(211, 47, 47, 0.1); border-radius: 8px;
+            font-size: 14px; display: none;
         }
         .error.show { display: block; }
-        .hint {
-            font-size: 12px;
-            color: var(--tg-theme-hint-color, #666);
-            margin-top: 6px;
-        }
+        .hint { font-size: 12px; color: var(--tg-theme-hint-color, #666); margin-top: 6px; }
         .info-box {
-            background: rgba(36, 129, 204, 0.1);
-            border-radius: 8px;
-            padding: 12px;
-            margin-bottom: 18px;
-            font-size: 13px;
-            color: var(--tg-theme-text-color, #000);
-            line-height: 1.5;
+            background: rgba(36, 129, 204, 0.1); border-radius: 8px;
+            padding: 12px; margin-bottom: 18px; font-size: 13px; line-height: 1.5;
         }
+        .log-box {
+            background: #1e1e1e; color: #0f0; border-radius: 8px;
+            padding: 10px; margin-top: 15px; font-family: monospace;
+            font-size: 11px; max-height: 180px; overflow-y: auto;
+            display: none;
+        }
+        .log-box.show { display: block; }
+        .log-box .err { color: #f44; }
+        .log-box .warn { color: #ff0; }
+        .log-box .ok { color: #0f0; }
     </style>
 </head>
 <body>
@@ -101,33 +70,21 @@
 
     <div class="info-box">
         💡 Le <b>group_id</b> sera récupéré automatiquement à la première
-        connexion sur TLScontact. Aucun visa type à choisir.
+        connexion sur TLScontact.
     </div>
 
     <form id="addAccountForm">
         <div class="form-group">
             <label for="email">Email :</label>
-            <input
-                type="email"
-                id="email"
-                name="email"
-                placeholder="user@example.com"
-                autocomplete="email"
-                required
-            />
+            <input type="email" id="email" name="email"
+                   placeholder="user@example.com" autocomplete="email" required />
         </div>
 
         <div class="form-group">
             <label for="password">Mot de passe :</label>
-            <input
-                type="password"
-                id="password"
-                name="password"
-                placeholder="••••••••"
-                minlength="4"
-                autocomplete="new-password"
-                required
-            />
+            <input type="password" id="password" name="password"
+                   placeholder="••••••••" minlength="4"
+                   autocomplete="new-password" required />
             <div class="hint">Minimum 4 caractères</div>
         </div>
 
@@ -144,19 +101,77 @@
         <div class="error" id="errorMsg"></div>
     </form>
 
+    <div class="log-box" id="logBox"></div>
+
     <script>
+        // ═══════════════════════════════════════════════════════════════
+        // LOGGER VISUEL (affiché dans la Web App)
+        // ═══════════════════════════════════════════════════════════════
+        const logBox = document.getElementById('logBox');
+        logBox.classList.add('show');
+
+        function tlog(msg, cls) {
+            const t = new Date().toLocaleTimeString();
+            console.log(`[${t}] ${msg}`);
+            const line = document.createElement('div');
+            if (cls) line.className = cls;
+            line.textContent = `[${t}] ${msg}`;
+            logBox.appendChild(line);
+            logBox.scrollTop = logBox.scrollHeight;
+        }
+
+        tlog("🚀 Script démarré");
+
+        // ═══════════════════════════════════════════════════════════════
+        // INIT TELEGRAM WEB APP
+        // ═══════════════════════════════════════════════════════════════
+        if (typeof window.Telegram === 'undefined') {
+            tlog("❌ Telegram.WebApp NON chargé (script CDN bloqué ?)", "err");
+            tlog("💡 Ouvre la Web App via Telegram (pas dans un navigateur)", "warn");
+            throw new Error("Telegram.WebApp not loaded");
+        }
+
         const tg = window.Telegram.WebApp;
-        tg.expand();
-        tg.ready();
+        tlog(`✅ Telegram.WebApp chargé (version=${tg.version || "?"})`);
+        tlog(`📱 Plateforme : ${tg.platform || "?"}`);
+        tlog(`👤 initData : ${tg.initData ? "PRÉSENT (" + tg.initData.length + " chars)" : "ABSENT ❌"}`);
 
-        // ⚡ Couleurs de la Web App
-        document.body.style.backgroundColor = tg.themeParams.bg_color || '#fff';
+        if (!tg.initData) {
+            tlog("⚠️ initData ABSENT → Web App ouverte hors Telegram !", "warn");
+            tlog("💡 Les données sendData() ne parviendront PAS au bot", "warn");
+        }
 
+        try {
+            tg.expand();
+            tlog("✅ tg.expand() OK");
+        } catch (e) {
+            tlog(`⚠️ tg.expand() erreur : ${e.message}`, "warn");
+        }
+
+        try {
+            tg.ready();
+            tlog("✅ tg.ready() OK");
+        } catch (e) {
+            tlog(`⚠️ tg.ready() erreur : ${e.message}`, "warn");
+        }
+
+        try {
+            document.body.style.backgroundColor = tg.themeParams.bg_color || '#fff';
+        } catch (e) {
+            tlog(`⚠️ themeParams erreur : ${e.message}`, "warn");
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // FORMULAIRE
+        // ═══════════════════════════════════════════════════════════════
         const form = document.getElementById('addAccountForm');
         const errorEl = document.getElementById('errorMsg');
         const submitBtn = document.getElementById('submitBtn');
 
+        tlog(`✅ Formulaire trouvé : ${form ? "OUI" : "NON"}`);
+
         function showError(msg) {
+            tlog(`❌ showError : ${msg}`, "err");
             errorEl.textContent = msg;
             errorEl.classList.add('show');
             setTimeout(() => errorEl.classList.remove('show'), 5000);
@@ -164,12 +179,14 @@
 
         form.addEventListener('submit', (e) => {
             e.preventDefault();
+            tlog("🔵 Événement submit déclenché");
 
             const email = document.getElementById('email').value.trim();
             const password = document.getElementById('password').value;
             const centre = document.getElementById('centre').value;
 
-            // ⚡ Validation côté client
+            tlog(`📝 Valeurs : email=${email}, pwd_len=${password.length}, centre=${centre}`);
+
             if (!email || !email.includes('@') || !email.includes('.')) {
                 showError('Email invalide');
                 return;
@@ -183,7 +200,6 @@
                 return;
             }
 
-            // ⚡ Envoyer les données au bot
             const data = {
                 action: 'add_account',
                 email: email,
@@ -191,21 +207,32 @@
                 centre: centre,
             };
 
+            const json = JSON.stringify(data);
+            tlog(`📤 JSON à envoyer : ${json}`);
+
             try {
                 submitBtn.disabled = true;
                 submitBtn.textContent = '⏳ Envoi...';
+                tlog("⏳ Bouton désactivé");
 
-                // ⚡ IMPORTANT : sendData() PUIS close() IMMÉDIATEMENT
-                //    (pas de setTimeout — sinon les données sont perdues)
-                tg.sendData(JSON.stringify(data));
+                tlog("📤 Appel tg.sendData()...");
+                tg.sendData(json);
+                tlog("✅ tg.sendData() OK", "ok");
+
+                tlog("📤 Appel tg.close()...");
                 tg.close();
+                tlog("✅ tg.close() OK (la Web App va se fermer)", "ok");
 
             } catch (err) {
+                tlog(`❌ EXCEPTION : ${err.message}`, "err");
+                tlog(`   stack : ${err.stack || "?"}`, "err");
                 showError('Erreur : ' + err.message);
                 submitBtn.disabled = false;
                 submitBtn.textContent = '✅ Ajouter le compte';
             }
         });
+
+        tlog("✅ Event listener 'submit' attaché — prêt !");
     </script>
 </body>
 </html>
