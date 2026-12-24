@@ -85,10 +85,24 @@
             color: var(--tg-theme-hint-color, #666);
             margin-top: 6px;
         }
+        .info-box {
+            background: rgba(36, 129, 204, 0.1);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 18px;
+            font-size: 13px;
+            color: var(--tg-theme-text-color, #000);
+            line-height: 1.5;
+        }
     </style>
 </head>
 <body>
     <h1>📝 Ajouter un compte TLS</h1>
+
+    <div class="info-box">
+        💡 Le <b>group_id</b> sera récupéré automatiquement à la première
+        connexion sur TLScontact. Aucun visa type à choisir.
+    </div>
 
     <form id="addAccountForm">
         <div class="form-group">
@@ -126,16 +140,6 @@
             </select>
         </div>
 
-        <div class="form-group">
-            <label for="visa_type">Type de visa :</label>
-            <select id="visa_type" name="visa_type" required>
-                <option value="">-- Choisir un type de visa --</option>
-                <option value="visa_type_1">visa_type_1</option>
-                <option value="visa_type_2">visa_type_2</option>
-                <option value="visa_type_3">visa_type_3</option>
-            </select>
-        </div>
-
         <button type="submit" id="submitBtn">✅ Ajouter le compte</button>
         <div class="error" id="errorMsg"></div>
     </form>
@@ -164,7 +168,6 @@
             const email = document.getElementById('email').value.trim();
             const password = document.getElementById('password').value;
             const centre = document.getElementById('centre').value;
-            const visa_type = document.getElementById('visa_type').value;
 
             // ⚡ Validation côté client
             if (!email || !email.includes('@') || !email.includes('.')) {
@@ -179,18 +182,13 @@
                 showError('Veuillez choisir un centre');
                 return;
             }
-            if (!visa_type) {
-                showError('Veuillez choisir un type de visa');
-                return;
-            }
 
-            // ⚡ Envoyer les données au bot
+            // ⚡ Envoyer les données au bot (sans visa_type)
             const data = {
                 action: 'add_account',
                 email: email,
                 password: password,
                 centre: centre,
-                visa_type: visa_type,
             };
 
             try {
