@@ -105,7 +105,7 @@
 
     <script>
         // ═══════════════════════════════════════════════════════════════
-        // LOGGER VISUEL (affiché dans la Web App)
+        // LOGGER VISUEL
         // ═══════════════════════════════════════════════════════════════
         const logBox = document.getElementById('logBox');
         logBox.classList.add('show');
@@ -126,8 +126,7 @@
         // INIT TELEGRAM WEB APP
         // ═══════════════════════════════════════════════════════════════
         if (typeof window.Telegram === 'undefined') {
-            tlog("❌ Telegram.WebApp NON chargé (script CDN bloqué ?)", "err");
-            tlog("💡 Ouvre la Web App via Telegram (pas dans un navigateur)", "warn");
+            tlog("❌ Telegram.WebApp NON chargé", "err");
             throw new Error("Telegram.WebApp not loaded");
         }
 
@@ -137,29 +136,15 @@
         tlog(`👤 initData : ${tg.initData ? "PRÉSENT (" + tg.initData.length + " chars)" : "ABSENT ❌"}`);
 
         if (!tg.initData) {
-            tlog("⚠️ initData ABSENT → Web App ouverte hors Telegram !", "warn");
-            tlog("💡 Les données sendData() ne parviendront PAS au bot", "warn");
+            tlog("⚠️ initData ABSENT → Web App hors Telegram !", "warn");
         }
 
-        try {
-            tg.expand();
-            tlog("✅ tg.expand() OK");
-        } catch (e) {
-            tlog(`⚠️ tg.expand() erreur : ${e.message}`, "warn");
-        }
-
-        try {
-            tg.ready();
-            tlog("✅ tg.ready() OK");
-        } catch (e) {
-            tlog(`⚠️ tg.ready() erreur : ${e.message}`, "warn");
-        }
+        try { tg.expand(); tlog("✅ tg.expand() OK"); } catch (e) { tlog(`⚠️ expand: ${e.message}`, "warn"); }
+        try { tg.ready(); tlog("✅ tg.ready() OK"); } catch (e) { tlog(`⚠️ ready: ${e.message}`, "warn"); }
 
         try {
             document.body.style.backgroundColor = tg.themeParams.bg_color || '#fff';
-        } catch (e) {
-            tlog(`⚠️ themeParams erreur : ${e.message}`, "warn");
-        }
+        } catch (e) {}
 
         // ═══════════════════════════════════════════════════════════════
         // FORMULAIRE
@@ -177,6 +162,58 @@
             setTimeout(() => errorEl.classList.remove('show'), 5000);
         }
 
+        // ═══════════════════════════════════════════════════════════════
+        // ⚡ FERMETURE FORCÉE (fallback si tg.close() ne marche pas)
+        // ═══════════════════════════════════════════════════════════════
+        let _closeStarted = false;
+
+        function forceClose() {
+            if (_closeStarted) {
+                tlog("⚠️ forceClose déjà en cours", "warn");
+                return;
+            }
+            _closeStarted = true;
+            tlog("🔒 forceClose() démarré...");
+
+            // 1. tg.close() immédiat
+            try {
+                tlog("   1. tg.close() [immédiat]");
+                tg.close();
+                tlog("   ✅ tg.close() appelé", "ok");
+            } catch (e) {
+                tlog(`   ⚠️ tg.close() erreur: ${e.message}`, "warn");
+            }
+
+            // 2. tg.close() 2e tentative après 300ms
+            setTimeout(() => {
+                tlog("   2. tg.close() [300ms]");
+                try { tg.close(); } catch (e) {}
+            }, 300);
+
+            // 3. window.close() après 1s
+            setTimeout(() => {
+                tlog("   3. window.close() [1s]");
+                try { window.close(); } catch (e) {}
+            }, 1000);
+
+            // 4. history.back() après 2s
+            setTimeout(() => {
+                tlog("   4. history.back() [2s]");
+                try { window.history.back(); } catch (e) {}
+            }, 2000);
+
+            // 5. Message si toujours là après 3s
+            setTimeout(() => {
+                tlog("⚠️ TOUJOURS OUVERTE — ferme manuellement (X en haut)", "warn");
+                submitBtn.disabled = false;
+                submitBtn.textContent = '⚠️ Ferme manuellement (X)';
+                submitBtn.style.background = '#ff9800';
+            }, 3000);
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // SUBMIT
+        // ═══════════════════════════════════════════════════════════════
         form.addEventListener('submit', (e) => {
             e.preventDefault();
             tlog("🔵 Événement submit déclenché");
@@ -210,26 +247,42 @@
             const json = JSON.stringify(data);
             tlog(`📤 JSON à envoyer : ${json}`);
 
-            try {
-                submitBtn.disabled = true;
-                submitBtn.textContent = '⏳ Envoi...';
-                tlog("⏳ Bouton désactivé");
+            submitBtn.disabled = true;
+            submitBtn.textContent = '⏳ Envoi...';
 
+            // ═══════════════════════════════════════════════════════════
+            // 1. ENVOI DES DONNÉES
+            // ═══════════════════════════════════════════════════════════
+            try {
                 tlog("📤 Appel tg.sendData()...");
                 tg.sendData(json);
-                tlog("✅ tg.sendData() OK", "ok");
-
-                tlog("📤 Appel tg.close()...");
-                tg.close();
-                tlog("✅ tg.close() OK (la Web App va se fermer)", "ok");
-
+                tlog("✅ tg.sendData() OK (appel JS)", "ok");
             } catch (err) {
-                tlog(`❌ EXCEPTION : ${err.message}`, "err");
+                tlog(`❌ EXCEPTION sendData : ${err.message}`, "err");
                 tlog(`   stack : ${err.stack || "?"}`, "err");
                 showError('Erreur : ' + err.message);
                 submitBtn.disabled = false;
                 submitBtn.textContent = '✅ Ajouter le compte';
+                return;
             }
+
+            // ═══════════════════════════════════════════════════════════
+            // 2. VÉRIFICATION POST-ENVOI (optionnel, info seulement)
+            // ═══════════════════════════════════════════════════════════
+            try {
+                if (tg.initDataUnsafe && tg.initDataUnsafe.web_app_data) {
+                    tlog("✅ web_app_data visible dans initDataUnsafe", "ok");
+                } else {
+                    tlog("ℹ️ web_app_data absent de initDataUnsafe (normal après sendData)", "warn");
+                }
+            } catch (e) {
+                tlog(`⚠️ Vérif web_app_data : ${e.message}`, "warn");
+            }
+
+            // ═══════════════════════════════════════════════════════════
+            // 3. FERMETURE FORCÉE (tg.close ×3 + window.close + history.back)
+            // ═══════════════════════════════════════════════════════════
+            forceClose();
         });
 
         tlog("✅ Event listener 'submit' attaché — prêt !");
