@@ -42,6 +42,10 @@
             cursor: pointer;
         }
         button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .test-button {
+            background: var(--tg-theme-secondary-bg-color, #e8e8e8);
+            color: var(--tg-theme-text-color, #222);
+        }
         .error {
             color: #d32f2f; margin-top: 12px; padding: 10px;
             background: rgba(211, 47, 47, 0.1); border-radius: 8px;
@@ -101,6 +105,10 @@
         <div class="error" id="errorMsg"></div>
     </form>
 
+    <button type="button" class="test-button" id="testWebAppBtn">
+        🧪 Tester la connexion au bot
+    </button>
+
     <div class="log-box" id="logBox"></div>
 
     <script>
@@ -152,6 +160,7 @@
         const form = document.getElementById('addAccountForm');
         const errorEl = document.getElementById('errorMsg');
         const submitBtn = document.getElementById('submitBtn');
+        const testWebAppBtn = document.getElementById('testWebAppBtn');
 
         tlog(`✅ Formulaire trouvé : ${form ? "OUI" : "NON"}`);
 
@@ -161,6 +170,24 @@
             errorEl.classList.add('show');
             setTimeout(() => errorEl.classList.remove('show'), 5000);
         }
+
+        testWebAppBtn.addEventListener('click', () => {
+            if (typeof tg.sendData !== 'function') {
+                showError('Telegram sendData indisponible. Ouvrez le formulaire avec le bouton du bot.');
+                return;
+            }
+
+            testWebAppBtn.disabled = true;
+            testWebAppBtn.textContent = '⏳ Test envoyé — vérifiez le chat du bot';
+            try {
+                tg.sendData(JSON.stringify({ action: 'ping' }));
+                tlog("📤 Test envoyé au bot; attendez sa confirmation dans le chat.", "ok");
+            } catch (err) {
+                testWebAppBtn.disabled = false;
+                testWebAppBtn.textContent = '🧪 Tester la connexion au bot';
+                showError(`Échec de l'envoi du test : ${err.message}`);
+            }
+        });
 
         // ═══════════════════════════════════════════════════════════════
         // SUBMIT
