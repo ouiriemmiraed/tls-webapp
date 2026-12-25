@@ -53,33 +53,24 @@
             background: rgba(36, 129, 204, 0.1); border-radius: 8px;
             padding: 12px; margin-bottom: 18px; font-size: 13px; line-height: 1.5;
         }
-        .status-box {
-            background: #f0f0f0; border-radius: 8px; padding: 12px;
-            margin-bottom: 18px; font-size: 13px; line-height: 1.6;
-        }
-        .status-box.ok { background: #e8f5e9; border: 1px solid #4caf50; }
-        .status-box.warn { background: #fff3e0; border: 1px solid #ff9800; }
-        .status-box.err { background: #ffebee; border: 1px solid #f44336; }
         .log-box {
             background: #1e1e1e; color: #0f0; border-radius: 8px;
             padding: 10px; margin-top: 15px; font-family: monospace;
-            font-size: 11px; max-height: 300px; overflow-y: auto;
+            font-size: 11px; max-height: 180px; overflow-y: auto;
+            display: none;
         }
+        .log-box.show { display: block; }
         .log-box .err { color: #f44; }
         .log-box .warn { color: #ff0; }
         .log-box .ok { color: #0f0; }
-        .log-box .info { color: #4af; }
     </style>
 </head>
 <body>
     <h1>📝 Ajouter un compte TLS</h1>
 
-    <div class="status-box" id="statusBox">
-        <div><strong>🔍 Diagnostic :</strong></div>
-        <div id="diagInitData">⏳ Vérification initData...</div>
-        <div id="diagPlatform">⏳ Vérification platform...</div>
-        <div id="diagVersion">⏳ Vérification version...</div>
-        <div id="diagContext">⏳ Vérification contexte...</div>
+    <div class="info-box">
+        💡 Le <b>group_id</b> sera récupéré automatiquement à la première
+        connexion sur TLScontact.
     </div>
 
     <form id="addAccountForm">
@@ -114,10 +105,10 @@
 
     <script>
         // ═══════════════════════════════════════════════════════════════
-        // LOGGER VISUEL + CONSOLE
+        // LOGGER VISUEL
         // ═══════════════════════════════════════════════════════════════
         const logBox = document.getElementById('logBox');
-        const statusBox = document.getElementById('statusBox');
+        logBox.classList.add('show');
 
         function tlog(msg, cls) {
             const t = new Date().toLocaleTimeString();
@@ -130,123 +121,30 @@
         }
 
         tlog("🚀 Script démarré");
-        tlog(`🌐 URL: ${window.location.href}`, "info");
-        tlog(`📅 Date: ${new Date().toISOString()}`, "info");
-        tlog(`🔧 User-Agent: ${navigator.userAgent}`, "info");
 
         // ═══════════════════════════════════════════════════════════════
-        // VÉRIFICATION 1 : Telegram.WebApp chargé ?
+        // INIT TELEGRAM WEB APP
         // ═══════════════════════════════════════════════════════════════
-        tlog("");
-        tlog("═══════════════════════════════════════════════");
-        tlog("🔍 DIAGNOSTIC TELEGRAM WEB APP");
-        tlog("═══════════════════════════════════════════════");
-
-        const hasTelegram = typeof window.Telegram !== 'undefined';
-        tlog(`1. window.Telegram existe ? ${hasTelegram ? "✅ OUI" : "❌ NON"}`, hasTelegram ? "ok" : "err");
-
-        const hasWebApp = hasTelegram && typeof window.Telegram.WebApp !== 'undefined';
-        tlog(`2. window.Telegram.WebApp existe ? ${hasWebApp ? "✅ OUI" : "❌ NON"}`, hasWebApp ? "ok" : "err");
-
-        if (!hasWebApp) {
-            tlog("❌❌❌ ARRÊT : Telegram.WebApp non chargé ❌❌❌", "err");
-            tlog("→ La Web App n'est PAS ouverte depuis Telegram", "err");
-            tlog("→ Ouvrez-la via le bouton Telegram (pas le navigateur)", "err");
-            statusBox.className = "status-box err";
-            document.getElementById('diagInitData').textContent = "❌ Telegram.WebApp non chargé";
-            document.getElementById('diagPlatform').textContent = "❌ Telegram.WebApp non chargé";
-            document.getElementById('diagVersion').textContent = "❌ Telegram.WebApp non chargé";
-            document.getElementById('diagContext').textContent = "❌ HORS Telegram";
+        if (typeof window.Telegram === 'undefined') {
+            tlog("❌ Telegram.WebApp NON chargé", "err");
             throw new Error("Telegram.WebApp not loaded");
         }
 
         const tg = window.Telegram.WebApp;
-        tlog(`✅ Telegram.WebApp chargé`, "ok");
-        tlog(`   • version = ${tg.version || "?"}`, "info");
-        tlog(`   • platform = ${tg.platform || "?"}`, "info");
-        tlog(`   • colorScheme = ${tg.colorScheme || "?"}`, "info");
-        tlog(`   • isExpanded = ${tg.isExpanded}`, "info");
-        tlog(`   • viewportHeight = ${tg.viewportHeight}`, "info");
-        tlog(`   • viewportStableHeight = ${tg.viewportStableHeight}`, "info");
+        tlog(`✅ Telegram.WebApp chargé (version=${tg.version || "?"})`);
+        tlog(`📱 Plateforme : ${tg.platform || "?"}`);
+        tlog(`👤 initData : ${tg.initData ? "PRÉSENT (" + tg.initData.length + " chars)" : "ABSENT ❌"}`);
 
-        // ═══════════════════════════════════════════════════════════════
-        // VÉRIFICATION 2 : initData (CRITIQUE)
-        // ═══════════════════════════════════════════════════════════════
-        tlog("");
-        tlog("═══════════════════════════════════════════════");
-        tlog("🔍 DIAGNOSTIC initData (CRITIQUE)");
-        tlog("═══════════════════════════════════════════════");
-
-        const initData = tg.initData || "";
-        const initDataLen = initData.length;
-        const initDataUnsafe = tg.initDataUnsafe || {};
-
-        tlog(`3. initData length = ${initDataLen}`, initDataLen > 0 ? "ok" : "err");
-        tlog(`4. initData (500 premiers chars) = ${initData.substring(0, 500)}`, "info");
-        tlog(`5. initDataUnsafe (JSON) =`, "info");
-        tlog(`   ${JSON.stringify(initDataUnsafe, null, 2)}`, "info");
-
-        // ═══════════════════════════════════════════════════════════════
-        // VÉRIFICATION 3 : Contexte (Telegram vs Navigateur)
-        // ═══════════════════════════════════════════════════════════════
-        const isInTelegram = initDataLen > 0;
-        const isPlatformKnown = tg.platform && tg.platform !== "unknown";
-        const isVersionKnown = tg.version && tg.version !== "6.0"; // version par défaut si non détecté
-
-        tlog("");
-        tlog("═══════════════════════════════════════════════");
-        tlog("🔍 DIAGNOSTIC CONTEXTE");
-        tlog("═══════════════════════════════════════════════");
-        tlog(`6. initData présent ? ${isInTelegram ? "✅ OUI" : "❌ NON"}`, isInTelegram ? "ok" : "err");
-        tlog(`7. platform connu ? ${isPlatformKnown ? "✅ OUI" : "❌ NON"}`, isPlatformKnown ? "ok" : "warn");
-        tlog(`8. version connue ? ${isVersionKnown ? "✅ OUI" : "⚠️ NON"}`, isVersionKnown ? "ok" : "warn");
-
-        if (!isInTelegram) {
-            tlog("");
-            tlog("❌❌❌ PROBLÈME DÉTECTÉ ❌❌❌", "err");
-            tlog("→ initData est VIDE → Web App ouverte HORS Telegram", "err");
-            tlog("→ Cela signifie :", "err");
-            tlog("   • Vous avez ouvert l'URL dans un navigateur (Chrome, Edge, etc.)", "err");
-            tlog("   • OU vous avez copié l'URL et l'avez collée", "err");
-            tlog("   • OU vous avez utilisé un lien direct", "err");
-            tlog("", "err");
-            tlog("💡 SOLUTION :", "warn");
-            tlog("   1. Retournez sur Telegram", "warn");
-            tlog("   2. Tapez /ajouter_compte", "warn");
-            tlog("   3. CLIQUEZ SUR LE BOUTON EN BAS de l'écran", "warn");
-            tlog("   4. NE copiez PAS l'URL dans un navigateur", "warn");
-            tlog("   5. La Web App doit s'ouvrir EN PLEIN ÉCRAN dans Telegram", "warn");
-            statusBox.className = "status-box err";
-            document.getElementById('diagInitData').textContent = "❌ initData VIDE — HORS Telegram";
-            document.getElementById('diagPlatform').textContent = `Platform: ${tg.platform || "?"}`;
-            document.getElementById('diagVersion').textContent = `Version: ${tg.version || "?"}`;
-            document.getElementById('diagContext').textContent = "❌ HORS TELEGRAM — sendData() ne fonctionnera PAS";
-        } else {
-            tlog("✅ initData PRÉSENT → Web App ouverte depuis Telegram", "ok");
-            tlog("✅ Le bot DEVRAIT recevoir web_app_data", "ok");
-            statusBox.className = "status-box ok";
-            document.getElementById('diagInitData').textContent = `✅ initData PRÉSENT (${initDataLen} chars)`;
-            document.getElementById('diagPlatform').textContent = `Platform: ${tg.platform || "?"}`;
-            document.getElementById('diagVersion').textContent = `Version: ${tg.version || "?"}`;
-            document.getElementById('diagContext').textContent = "✅ BON CONTEXTE — sendData() fonctionnera";
+        if (!tg.initData) {
+            tlog("⚠️ initData ABSENT → Web App hors Telegram !", "warn");
         }
 
-        // ═══════════════════════════════════════════════════════════════
-        // INIT
-        // ═══════════════════════════════════════════════════════════════
-        tlog("");
-        tlog("═══════════════════════════════════════════════");
-        tlog("🔧 INITIALISATION");
-        tlog("═══════════════════════════════════════════════");
-        try { tg.expand(); tlog("✅ tg.expand() OK", "ok"); } catch (e) { tlog(`⚠️ expand: ${e.message}`, "warn"); }
-        try { tg.ready(); tlog("✅ tg.ready() OK", "ok"); } catch (e) { tlog(`⚠️ ready: ${e.message}`, "warn"); }
+        try { tg.expand(); tlog("✅ tg.expand() OK"); } catch (e) { tlog(`⚠️ expand: ${e.message}`, "warn"); }
+        try { tg.ready(); tlog("✅ tg.ready() OK"); } catch (e) { tlog(`⚠️ ready: ${e.message}`, "warn"); }
 
         try {
             document.body.style.backgroundColor = tg.themeParams.bg_color || '#fff';
-            tlog("✅ thème appliqué", "ok");
-        } catch (e) {
-            tlog(`⚠️ thème: ${e.message}`, "warn");
-        }
+        } catch (e) {}
 
         // ═══════════════════════════════════════════════════════════════
         // FORMULAIRE
@@ -269,23 +167,14 @@
         // ═══════════════════════════════════════════════════════════════
         form.addEventListener('submit', (e) => {
             e.preventDefault();
-            tlog("");
-            tlog("═══════════════════════════════════════════════");
-            tlog("🔵 ÉVÉNEMENT SUBMIT");
-            tlog("═══════════════════════════════════════════════");
+            tlog("🔵 Événement submit déclenché");
 
             const email = document.getElementById('email').value.trim();
             const password = document.getElementById('password').value;
             const centre = document.getElementById('centre').value;
 
-            tlog(`📝 Valeurs :`);
-            tlog(`   • email = ${email}`, "info");
-            tlog(`   • pwd_len = ${password.length}`, "info");
-            tlog(`   • centre = ${centre}`, "info");
+            tlog(`📝 Formulaire : mot de passe ${password.length} caractères`);
 
-            // ═══════════════════════════════════════════════════════════
-            // VALIDATION
-            // ═══════════════════════════════════════════════════════════
             if (!email || !email.includes('@') || !email.includes('.')) {
                 showError('Email invalide');
                 return;
@@ -307,51 +196,18 @@
             };
 
             const json = JSON.stringify(data);
-            tlog(`📤 JSON à envoyer : ${json}`, "info");
-            tlog(`📤 JSON length = ${json.length}`, "info");
+            tlog(`📤 Envoi des données (${json.length} caractères)`);
 
-            // ═══════════════════════════════════════════════════════════
-            // VÉRIFICATION CRITIQUE AVANT sendData()
-            // ═══════════════════════════════════════════════════════════
-            tlog("");
-            tlog("🔍 VÉRIFICATION AVANT sendData()");
-            tlog(`   1. typeof tg.sendData = ${typeof tg.sendData}`, typeof tg.sendData === 'function' ? "ok" : "err");
-            tlog(`   2. initData length = ${(tg.initData || "").length}`, (tg.initData || "").length > 0 ? "ok" : "err");
-
-            if ((tg.initData || "").length === 0) {
-                tlog("");
-                tlog("❌❌❌ ERREUR CRITIQUE ❌❌❌", "err");
-                tlog("→ initData est VIDE", "err");
-                tlog("→ sendData() ne fonctionnera PAS", "err");
-                tlog("→ La Web App a été ouverte HORS Telegram", "err");
-                tlog("", "err");
-                tlog("💡 SOLUTION :", "warn");
-                tlog("   1. Fermez cette Web App", "warn");
-                tlog("   2. Sur Telegram, tapez /ajouter_compte", "warn");
-                tlog("   3. CLIQUEZ SUR LE BOUTON EN BAS de l'écran", "warn");
-                tlog("   4. NE copiez PAS l'URL dans un navigateur", "warn");
-                showError('ERREUR : Web App ouverte HORS Telegram. Utilisez le bouton Telegram (pas le navigateur).');
-                return;
-            }
-
-            if (typeof tg.sendData !== 'function') {
-                tlog("❌ tg.sendData N'EST PAS UNE FONCTION", "err");
-                showError('Erreur : tg.sendData indisponible.');
-                return;
-            }
-
-            // ═══════════════════════════════════════════════════════════
-            // ENVOI DES DONNÉES
-            // ═══════════════════════════════════════════════════════════
-            tlog("");
-            tlog("📤 ENVOI DES DONNÉES");
             submitBtn.disabled = true;
             submitBtn.textContent = '⏳ Envoi...';
 
+            // ═══════════════════════════════════════════════════════════
+            // 1. ENVOI DES DONNÉES
+            // ═══════════════════════════════════════════════════════════
             try {
                 tlog("📤 Appel tg.sendData()...");
                 tg.sendData(json);
-                tlog("✅ tg.sendData() RETOURNÉ SANS ERREUR", "ok");
+                tlog("✅ tg.sendData() OK (appel JS)", "ok");
             } catch (err) {
                 tlog(`❌ EXCEPTION sendData : ${err.message}`, "err");
                 tlog(`   stack : ${err.stack || "?"}`, "err");
@@ -361,38 +217,11 @@
                 return;
             }
 
-            // ═══════════════════════════════════════════════════════════
-            // VÉRIFICATION POST-ENVOI
-            // ═══════════════════════════════════════════════════════════
-            tlog("");
-            tlog("🔍 VÉRIFICATION POST-ENVOI");
-            tlog(`   • tg.initDataUnsafe.web_app_data : ${tg.initDataUnsafe?.web_app_data || "(absent)"}`, "info");
-
-            // ═══════════════════════════════════════════════════════════
-            // FERMETURE
-            // ═══════════════════════════════════════════════════════════
-            tlog("");
-            tlog("🔒 FERMETURE");
-            try {
-                tlog("   1. tg.close()");
-                tg.close();
-                tlog("   ✅ tg.close() OK", "ok");
-            } catch (e) {
-                tlog(`   ⚠️ tg.close() erreur: ${e.message}`, "warn");
-            }
-
-            // Si toujours là après 3s
-            setTimeout(() => {
-                tlog("⚠️ TOUJOURS OUVERTE après 3s — fermeture manuelle", "warn");
-                submitBtn.disabled = false;
-                submitBtn.textContent = '⚠️ Ferme manuellement (X)';
-                submitBtn.style.background = '#ff9800';
-            }, 3000);
+            // Telegram ferme la Web App après sendData(); ne pas appeler tg.close()
+            // immédiatement afin de laisser le client transmettre le message.
         });
 
-        tlog("");
         tlog("✅ Event listener 'submit' attaché — prêt !");
-        tlog("═══════════════════════════════════════════════");
     </script>
 </body>
 </html>
