@@ -136,7 +136,7 @@
         tlog(`👤 initData : ${tg.initData ? "PRÉSENT (" + tg.initData.length + " chars)" : "ABSENT ❌"}`);
 
         if (!tg.initData) {
-            tlog("⚠️ initData ABSENT → Web App hors Telegram !", "warn");
+            tlog("ℹ️ initData absent — normal pour un lancement via bouton clavier Telegram", "info");
         }
 
         try { tg.expand(); tlog("✅ tg.expand() OK"); } catch (e) { tlog(`⚠️ expand: ${e.message}`, "warn"); }
